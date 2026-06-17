@@ -1,0 +1,37 @@
+BINARY    := niri-cast-indicator
+PREFIX    ?= $(HOME)/.local
+BINDIR    := $(PREFIX)/bin
+CONFIGDIR := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/niri/cast-indicator
+
+.PHONY: build vet test lint ci install clean
+
+# Default target.
+build:
+	go build -o $(BINARY) .
+
+vet:
+	go vet ./...
+
+test:
+	go test ./...
+
+lint:
+	golangci-lint run
+
+# Everything CI runs.
+ci: build vet test lint
+
+# Install the binary to ~/.local/bin and a default blocklist to the niri
+# config dir (without clobbering an existing one).
+install: build
+	install -Dm755 $(BINARY) $(BINDIR)/$(BINARY)
+	@if [ -f "$(CONFIGDIR)/blocklist" ]; then \
+		echo "keeping existing $(CONFIGDIR)/blocklist"; \
+	else \
+		install -Dm644 blocklist "$(CONFIGDIR)/blocklist"; \
+		echo "installed default blocklist to $(CONFIGDIR)/blocklist"; \
+	fi
+	@echo "installed $(BINDIR)/$(BINARY)"
+
+clean:
+	rm -f $(BINARY)

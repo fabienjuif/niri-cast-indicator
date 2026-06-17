@@ -1,0 +1,51 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: all
+  disable:
+    # Counterproductive / unidiomatic for a small single-file daemon:
+    - depguard       # no import allow/deny policy to enforce
+    - exhaustruct    # struct literals are intentionally partial
+    - varnamelen     # short receiver/var names (d, w, c, b) are idiomatic here
+    - wsl_v5         # whitespace-placement religion
+    - nlreturn       # newline-before-return religion
+    - mnd            # magic numbers (timeouts, widths) read fine inline
+    - lll            # long comment/doc lines are deliberate
+    - err113         # dynamic fmt.Errorf is fine for this CLI
+    - forbidigo      # this is a CLI; printing to stdout is the point
+    - noctx          # context plumbing for a local unix socket is overkill
+    - noinlineerr    # `if err := ...; err != nil` is idiomatic Go
+    - tagliatelle    # JSON tags mirror niri's IPC (snake_case / PascalCase)
+    - wsl            # deprecated; replaced by wsl_v5 (also disabled)
+
+  settings:
+    revive:
+      rules:
+        - name: exported
+          disabled: true   # this is a binary, not a library; no doc-comment-per-export
+    cyclop:
+      max-complexity: 20
+    gocyclo:
+      min-complexity: 25
+    gocognit:
+      min-complexity: 40
+    nestif:
+      min-complexity: 6
+    funlen:
+      lines: 90
+      statements: 60
+
+  exclusions:
+    generated: lax
+    rules:
+      # Writes to strings.Builder never fail; checking them adds only noise.
+      - linters: [errcheck]
+        source: 'fmt\.Fprint.*\(&b,'
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

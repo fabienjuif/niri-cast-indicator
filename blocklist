@@ -1,0 +1,12 @@
+# Apps blocked from screencast by default — one app-id regex per line.
+# (Migrated from the block-out-from rules that were in config.kdl / dms.)
+#
+# Toggle any window's block state at runtime with Super+Shift+click; that
+# overrides this list per window (you can un-block a default-blocked app).
+# Edit this file then `pkill -HUP niri-cast-indic` to reload without restarting.
+
+^com\.slack\.Slack$
+^com\.discordapp\.Discord$
+^org\.signal\.Signal$
+^org\.quickshell$
+^steam$
