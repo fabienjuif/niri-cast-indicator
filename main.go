@@ -142,7 +142,7 @@ func newDaemon() *daemon {
 func (d *daemon) loadDefaultBlock() {
 	var res []*regexp.Regexp
 	if b, err := os.ReadFile(blocklistPath()); err == nil {
-		for _, ln := range strings.Split(string(b), "\n") {
+		for ln := range strings.SplitSeq(string(b), "\n") {
 			ln = strings.TrimSpace(ln)
 			if ln == "" || strings.HasPrefix(ln, "#") {
 				continue

@@ -8,6 +8,8 @@ linters:
   disable:
     # Counterproductive / unidiomatic for a small single-file daemon:
     - depguard       # no import allow/deny policy to enforce
+    - gomodguard     # no module allow/deny policy to enforce
+    - gomodguard_v2  # ditto (gomodguard's v2 replacement)
     - exhaustruct    # struct literals are intentionally partial
     - varnamelen     # short receiver/var names (d, w, c, b) are idiomatic here
     - wsl_v5         # whitespace-placement religion
