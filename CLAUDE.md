@@ -85,7 +85,8 @@ stream of event objects). Cast target is an externally-tagged enum
 - **Commits follow [gitmoji](https://gitmoji.dev):** a leading emoji in
   `:shortcode:` (full-text) form, then a single-line, lower-case summary. No
   `Co-Authored-By` trailer. Format: `:shortcode: <summary>` — e.g.
-  `:sparkles: add per-window screencast toggle`. Common ones here:
+  `:sparkles: add per-window screencast toggle`. Keep the whole subject
+  (shortcode included) under 80 chars. Common ones here:
   `:sparkles:` feature · `:bug:` fix · `:recycle:` refactor · `:memo:` docs ·
   `:wrench:` config/tooling · `:construction_worker:` CI · `:white_check_mark:`
   tests · `:fire:` remove code · `:zap:` perf.

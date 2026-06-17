@@ -114,8 +114,8 @@ CI (`.github/workflows/ci.yml`) installs golangci-lint and runs `make ci`, so th
 checks are identical locally and in CI. Lint config is in `.golangci.yml`.
 
 Commits follow the [gitmoji](https://gitmoji.dev) convention, using the
-`:shortcode:` (full-text) form: a leading emoji code and a single-line summary,
-e.g. `:sparkles: add per-window screencast toggle`.
+`:shortcode:` (full-text) form: a leading emoji code and a single-line summary
+under 80 chars, e.g. `:sparkles: add per-window screencast toggle`.
 
 ## Notes & limitations
 
