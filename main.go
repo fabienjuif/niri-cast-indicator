@@ -60,6 +60,7 @@ type daemon struct {
 	includePath string
 
 	mu           sync.Mutex
+	regenMu      sync.Mutex
 	windows      map[uint64]window
 	workspaces   map[uint64]workspace
 	castOutputs  map[string]bool  // outputs currently being screencast
@@ -68,6 +69,7 @@ type daemon struct {
 	forceBlock   map[uint64]bool  // windows toggled blocked (override)
 	forceVisible map[uint64]bool  // windows toggled visible (override default)
 	lastContent  string
+	writeInclude func(string, string) error
 
 	regenCh chan struct{}
 }
@@ -131,6 +133,7 @@ func newDaemon() *daemon {
 		castWindows:  map[uint64]bool{},
 		forceBlock:   map[uint64]bool{},
 		forceVisible: map[uint64]bool{},
+		writeInclude: writeAtomic,
 		regenCh:      make(chan struct{}, 1),
 	}
 }
@@ -142,13 +145,17 @@ func newDaemon() *daemon {
 func (d *daemon) loadDefaultBlock() {
 	var res []*regexp.Regexp
 	if b, err := os.ReadFile(blocklistPath()); err == nil {
+		lineNo := 0
 		for ln := range strings.SplitSeq(string(b), "\n") {
+			lineNo++
 			ln = strings.TrimSpace(ln)
 			if ln == "" || strings.HasPrefix(ln, "#") {
 				continue
 			}
 			if re, err := regexp.Compile(ln); err == nil {
 				res = append(res, re)
+			} else {
+				_, _ = fmt.Fprintf(os.Stderr, "invalid blocklist regex %s:%d: %v\n", blocklistPath(), lineNo, err)
 			}
 		}
 	}
@@ -214,6 +221,8 @@ func blockedReport() {
 		Windows []window `json:"Windows"`
 	}
 	if json.Unmarshal(raw, &w) != nil {
+		fmt.Fprintln(os.Stderr, "could not query niri windows")
+		os.Exit(1)
 		return
 	}
 	for _, win := range w.Windows {
@@ -521,19 +530,27 @@ func (d *daemon) debouncer() {
 }
 
 func (d *daemon) regen() {
+	d.regenMu.Lock()
+	defer d.regenMu.Unlock()
+
 	d.mu.Lock()
 	content := d.render()
 	changed := content != d.lastContent
-	if changed {
-		d.lastContent = content
-	}
 	d.mu.Unlock()
 	if !changed {
 		return
 	}
-	if err := writeAtomic(d.includePath, content); err != nil {
-		fmt.Fprintln(os.Stderr, "writing include:", err)
+	writeInclude := d.writeInclude
+	if writeInclude == nil {
+		writeInclude = writeAtomic
 	}
+	if err := writeInclude(d.includePath, content); err != nil {
+		fmt.Fprintln(os.Stderr, "writing include:", err)
+		return
+	}
+	d.mu.Lock()
+	d.lastContent = content
+	d.mu.Unlock()
 }
 
 func (d *daemon) render() string {
@@ -617,10 +634,15 @@ func (d *daemon) matcher(w window, same func(window) bool) string {
 }
 
 func reLiteral(s string) string {
-	// QuoteMeta neutralises regex metacharacters; the r#"..."# raw string keeps
-	// niri from re-interpreting backslashes. Extra hashes guard against a stray
-	// `"#` inside a title.
-	return `r####"^` + regexp.QuoteMeta(s) + `$"####`
+	// QuoteMeta neutralises regex metacharacters; the raw KDL string keeps niri
+	// from re-interpreting backslashes. Pick a delimiter that cannot be closed by
+	// the window title/app-id itself.
+	pattern := `^` + regexp.QuoteMeta(s) + `$`
+	hashes := "#"
+	for strings.Contains(pattern, `"`+hashes) {
+		hashes += "#"
+	}
+	return `r` + hashes + `"` + pattern + `"` + hashes
 }
 
 func writeAtomic(path, content string) error {

@@ -2,12 +2,16 @@ BINARY    := niri-cast-indicator
 PREFIX    ?= $(HOME)/.local
 BINDIR    := $(PREFIX)/bin
 CONFIGDIR := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/niri/cast-indicator
+GOLANGCI_LINT_VERSION ?= v2.12.2
 
-.PHONY: build vet test lint ci install clean
+.PHONY: build setup vet test lint ci install clean
 
 # Default target.
 build:
 	go build -o $(BINARY) .
+
+setup:
+	curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b "$$(go env GOPATH)/bin" $(GOLANGCI_LINT_VERSION)
 
 vet:
 	go vet ./...
