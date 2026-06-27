@@ -5,9 +5,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"sync"
 	"testing"
 )
+
+const previousContent = "previous content"
 
 func TestReLiteralChoosesSafeRawStringDelimiter(t *testing.T) {
 	t.Parallel()
@@ -32,13 +36,90 @@ func TestRegenRetriesAfterWriteFailure(t *testing.T) {
 		castWindows:  map[uint64]bool{},
 		forceBlock:   map[uint64]bool{},
 		forceVisible: map[uint64]bool{},
-		lastContent:  "previous content",
+		lastContent:  previousContent,
 	}
 
 	d.regen()
 
-	if d.lastContent != "previous content" {
+	if d.lastContent != previousContent {
 		t.Fatalf("lastContent changed after failed write: %q", d.lastContent)
+	}
+}
+
+func TestRegenSerializesOverlappingWrites(t *testing.T) {
+	t.Parallel()
+
+	firstWriteStarted := make(chan struct{})
+	releaseFirstWrite := make(chan struct{})
+	done := make(chan struct{})
+	var (
+		writeMu   sync.Mutex
+		active    int
+		maxActive int
+		writes    []string
+	)
+
+	d := &daemon{
+		includePath:  filepath.Join(t.TempDir(), "screencast.kdl"),
+		windows:      map[uint64]window{1: {ID: 1, AppID: "old.app"}},
+		workspaces:   map[uint64]workspace{},
+		castOutputs:  map[string]bool{},
+		castWindows:  map[uint64]bool{},
+		defaultBlock: []*regexp.Regexp{regexp.MustCompile(`.`)},
+		forceBlock:   map[uint64]bool{},
+		forceVisible: map[uint64]bool{},
+		lastContent:  previousContent,
+		writeInclude: func(_ string, content string) error {
+			writeMu.Lock()
+			active++
+			if active > maxActive {
+				maxActive = active
+			}
+			writes = append(writes, content)
+			call := len(writes)
+			writeMu.Unlock()
+
+			if call == 1 {
+				close(firstWriteStarted)
+				<-releaseFirstWrite
+			}
+
+			writeMu.Lock()
+			active--
+			writeMu.Unlock()
+			return nil
+		},
+	}
+
+	go func() {
+		defer close(done)
+		d.regen()
+	}()
+
+	<-firstWriteStarted
+	d.mu.Lock()
+	d.windows[1] = window{ID: 1, AppID: "new.app"}
+	d.mu.Unlock()
+	secondDone := make(chan struct{})
+	go func() {
+		defer close(secondDone)
+		d.regen()
+	}()
+
+	close(releaseFirstWrite)
+	<-done
+	<-secondDone
+
+	writeMu.Lock()
+	defer writeMu.Unlock()
+	if maxActive != 1 {
+		t.Fatalf("regen wrote concurrently, max active writes = %d", maxActive)
+	}
+	if len(writes) != 2 {
+		t.Fatalf("write count = %d, want 2", len(writes))
+	}
+	if !strings.Contains(d.lastContent, "new\\.app") {
+		t.Fatalf("lastContent did not reflect latest render: %q", d.lastContent)
 	}
 }
 

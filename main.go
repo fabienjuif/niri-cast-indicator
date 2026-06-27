@@ -60,6 +60,7 @@ type daemon struct {
 	includePath string
 
 	mu           sync.Mutex
+	regenMu      sync.Mutex
 	windows      map[uint64]window
 	workspaces   map[uint64]workspace
 	castOutputs  map[string]bool  // outputs currently being screencast
@@ -68,6 +69,7 @@ type daemon struct {
 	forceBlock   map[uint64]bool  // windows toggled blocked (override)
 	forceVisible map[uint64]bool  // windows toggled visible (override default)
 	lastContent  string
+	writeInclude func(string, string) error
 
 	regenCh chan struct{}
 }
@@ -131,6 +133,7 @@ func newDaemon() *daemon {
 		castWindows:  map[uint64]bool{},
 		forceBlock:   map[uint64]bool{},
 		forceVisible: map[uint64]bool{},
+		writeInclude: writeAtomic,
 		regenCh:      make(chan struct{}, 1),
 	}
 }
@@ -527,6 +530,9 @@ func (d *daemon) debouncer() {
 }
 
 func (d *daemon) regen() {
+	d.regenMu.Lock()
+	defer d.regenMu.Unlock()
+
 	d.mu.Lock()
 	content := d.render()
 	changed := content != d.lastContent
@@ -534,7 +540,11 @@ func (d *daemon) regen() {
 	if !changed {
 		return
 	}
-	if err := writeAtomic(d.includePath, content); err != nil {
+	writeInclude := d.writeInclude
+	if writeInclude == nil {
+		writeInclude = writeAtomic
+	}
+	if err := writeInclude(d.includePath, content); err != nil {
 		fmt.Fprintln(os.Stderr, "writing include:", err)
 		return
 	}

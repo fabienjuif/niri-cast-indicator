@@ -2,7 +2,7 @@ BINARY    := niri-cast-indicator
 PREFIX    ?= $(HOME)/.local
 BINDIR    := $(PREFIX)/bin
 CONFIGDIR := $(or $(XDG_CONFIG_HOME),$(HOME)/.config)/niri/cast-indicator
-GOLANGCI_LINT_VERSION ?=
+GOLANGCI_LINT_VERSION ?= v2.12.2
 
 .PHONY: build setup vet test lint ci install clean
 
