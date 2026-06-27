@@ -105,6 +105,7 @@ it) first.
 ## Development
 
 ```sh
+make setup   # install golangci-lint into $(go env GOPATH)/bin
 make ci      # build + go vet + go test + golangci-lint (what CI runs)
 make lint    # golangci-lint only
 make clean
